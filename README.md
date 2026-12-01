@@ -16,6 +16,7 @@ The codebase is about 250 lines and has no vector database or embedding model, s
 - [Quick start](#quick-start)
 - [Usage](#usage)
 - [Examples](#examples)
+- [LangChain version](#langchain-version)
 - [Project structure](#project-structure)
 - [Testing](#testing)
 - [Design decisions and limitations](#design-decisions-and-limitations)
@@ -91,6 +92,7 @@ for chunk, score in answer.sources:
 | [`02_ask_claude.py`](examples/02_ask_claude.py) | End-to-end RAG, including an unanswerable question | ✓ |
 | [`03_your_own_docs.py`](examples/03_your_own_docs.py) | Running the pipeline on your own folder of notes | optional |
 | [`04_chat.py`](examples/04_chat.py) | Multi-turn chat with conversation history | ✓ |
+| [`05_langchain.py`](examples/05_langchain.py) | The same pipeline as a LangChain chain | ✓ |
 
 **Retrieval** (actual output):
 
@@ -146,6 +148,24 @@ $ python -m rag --docs demo/course --retrieve-only "How much is the literature r
 
 The assessment table says *weight*, the student wrote *worth*, so the weekly-topics chunk ranks first on the shared words "literature review". With `top_k=3` the model still receives the right passage, but embedding-based retrieval (see the roadmap) would rank it first.
 
+## LangChain version
+
+[`rag/langchain_pipeline.py`](rag/langchain_pipeline.py) builds the same pipeline with LangChain and Claude. The BM25 retriever and the grounded prompt are reused; LangChain provides the retriever interface, prompt template, chat model and chain:
+
+```python
+from rag.langchain_pipeline import build_chain
+
+chain = build_chain("demo/course", top_k=3)   # retriever | format | prompt | ChatAnthropic | parser
+print(chain.invoke("Can I use ChatGPT for my assignment?"))
+```
+
+```bash
+pip install -e ".[langchain]"
+python examples/05_langchain.py
+```
+
+Because the BM25 search is wrapped as a standard LangChain `BaseRetriever`, it can be swapped for any LangChain vector store retriever, or combined with one for hybrid search, without changing the rest of the chain. The chat model is a parameter too, so tests pass in a fake model and run offline.
+
 ## Project structure
 
 ```
@@ -154,6 +174,7 @@ mini-rag/
 │   ├── chunker.py        # document loading and chunking
 │   ├── retriever.py      # BM25 retriever
 │   ├── pipeline.py       # prompt construction and model call
+│   ├── langchain_pipeline.py  # the same pipeline built with LangChain
 │   └── __main__.py       # command-line interface
 ├── data/                 # sample knowledge base (fictional)
 ├── demo/course/          # second dataset: fictional course notes
@@ -169,7 +190,7 @@ mini-rag/
 python -m unittest discover -s tests -v
 ```
 
-The suite covers chunking, ranking quality on the sample data, prompt construction, conversation history, the no-results path and refusal handling. The model client is injected, so tests run offline and cost nothing. CI runs them on every push across Python 3.10–3.13.
+The suite covers chunking, ranking quality on the sample data, prompt construction, conversation history, the no-results path, refusal handling and the LangChain chain (skipped if LangChain isn't installed). The model client is injected, so tests run offline and cost nothing. CI runs them on every push across Python 3.10–3.13.
 
 ## Design decisions and limitations
 
